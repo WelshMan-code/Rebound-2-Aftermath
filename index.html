@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>REBOUND 2: Aftermath</title>
+<meta name="claude:search" content="A neon arcade shield game. You orbit a shield around a core, reflect enemy fire, trigger EMP and time slowdown, pick upgrades and fight a boss in a ruined neon city.">
+<meta name="theme-color" content="#070513">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#070513;--cyan:#00f5ff;--pink:#ff38c8;--purple:#a855ff;--gold:#ffd75e;--text:#f5edff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--text);font-family:Arial;touch-action:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.hud{position:fixed;z-index:5;top:16px;left:18px;right:18px;display:flex;justify-content:space-between;pointer-events:none;opacity:0}
+.hud.show{opacity:1}
+.hud-label{font-size:10px;letter-spacing:3px;color:#9c8fb9}
+.hud-value{font:bold 24px monospace;text-shadow:0 0 12px var(--cyan)}
+.hud-right{text-align:right}
+.pips{display:flex;gap:7px;margin-top:7px;flex-wrap:wrap;max-width:150px}
+.pip{width:12px;height:12px;border-radius:3px;background:var(--pink);box-shadow:0 0 10px var(--pink)}
+.pip.out{background:transparent;border:1px solid #754b72;box-shadow:none}
+.combo{height:20px;color:var(--cyan);font:12px monospace}
+.bossbar{position:fixed;z-index:6;top:82px;left:10%;width:80%;opacity:0;pointer-events:none}
+.bossbar.show{opacity:1}
+.bossname{text-align:center;color:#ff5be5;font-size:11px;letter-spacing:4px;margin-bottom:7px;text-shadow:0 0 12px #ff38c8}
+.boss-track{height:13px;border:1px solid var(--pink);border-radius:20px;overflow:hidden;background:#16091e;box-shadow:0 0 14px #ff38c855}
+.boss-fill{height:100%;background:linear-gradient(90deg,var(--purple),var(--pink),var(--cyan));transition:width .12s}
+.screens{position:fixed;z-index:10;inset:0;display:grid;place-items:center;pointer-events:none}
+.screen{position:absolute;inset:0;display:grid;place-items:center;padding:18px;background:radial-gradient(circle,#100b27dd,#05030eef);backdrop-filter:blur(5px);opacity:0;visibility:hidden;transition:.25s}
+.screen.active{opacity:1;visibility:visible;pointer-events:auto}
+.panel{width:min(440px,100%);max-height:94dvh;overflow:auto;padding:25px;border:1px solid #a855ff77;border-radius:18px;background:linear-gradient(145deg,#17102bea,#090817f5);box-shadow:0 0 35px #a855ff25}
+.eyebrow{letter-spacing:4px;font:11px monospace;color:var(--cyan)}
+.title{font-size:clamp(52px,15vw,82px);font-weight:1000;line-height:1;margin:12px 0;background:linear-gradient(100deg,var(--cyan),var(--purple),var(--pink));background-clip:text;-webkit-background-clip:text;color:transparent;letter-spacing:-5px}
+.gold-text{color:var(--gold);text-shadow:0 0 12px #ffd75e88}
+.lede{color:#b9aecf;line-height:1.5;font-size:14px;margin:14px 0}
+.section-title{font:10px monospace;letter-spacing:3px;color:#ff65df;margin-top:18px}
+.keys,.roster{list-style:none;margin-top:10px;display:grid;gap:8px;color:#b9aecf;font-size:12px}
+.roster{grid-template-columns:1fr 1fr}
+.roster li{display:flex;align-items:center;gap:7px}
+.swatch{width:9px;height:9px;border-radius:3px}
+.kbd{padding:4px 7px;border:1px solid #65528a;border-radius:5px;background:#211638;font:10px monospace}
+.btn{border:1px solid #a855ff99;border-radius:30px;padding:12px 22px;color:white;background:#211331;font-weight:bold;font-size:13px}
+.btn.primary{width:100%;margin-top:18px;background:linear-gradient(100deg,#00d9ee,#a855ff,#ff38c8);border:0;color:#080516}
+.row{display:flex;gap:10px;margin-top:18px}
+.row .btn{flex:1}
+.foot{font-size:10px;color:#776d91;margin-top:14px;line-height:1.5}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}
+.stat-label{font:10px monospace;letter-spacing:2px;color:#9387ad}
+.stat-value{font:22px monospace;color:var(--cyan);margin-top:5px}
+.icon-btn{position:fixed;z-index:12;right:15px;bottom:15px;width:40px;height:40px;border-radius:50%;border:1px solid #a855ff66;background:#160e28;color:white}
+.upgrade-panel{border-color:#ffd75e99;box-shadow:0 0 40px #ffd75e25}
+.upgrade-options,.achievement-list{display:grid;gap:10px;margin-top:18px}
+.upgrade-btn{width:100%;padding:16px;border:1px solid #ffd75e99;border-radius:13px;background:#211a0d;color:white;text-align:left}
+.upgrade-btn strong{display:block;color:var(--gold);font:bold 14px monospace;margin-bottom:6px}
+.upgrade-btn span{font-size:12px;color:#c8bda6}
+.achievement-item{padding:12px;border:1px solid #65528a66;border-radius:10px;background:#100c20}
+.achievement-item.unlocked{border-color:#ffd75e;background:#29200e}
+.achievement-name{font:bold 12px monospace;color:var(--gold);letter-spacing:1px}
+.achievement-desc,.achievement-status{font-size:11px;color:#b9aecf;margin-top:5px;line-height:1.4}
+.achievement-item.unlocked .achievement-status{color:var(--gold)}
+.toast{position:fixed;z-index:30;top:90px;left:50%;transform:translate(-50%,-20px);opacity:0;background:#211a0d;border:1px solid var(--gold);border-radius:12px;padding:13px 20px;text-align:center;transition:.25s;pointer-events:none;min-width:220px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast strong{display:block;color:var(--gold);font:bold 12px monospace}
+.toast span{font-size:11px}
+.abil{position:fixed;z-index:8;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:14px;display:none;gap:8px}
+.hud.show~.abil{display:flex}
+.abil .btn{min-width:88px;padding:12px}
+.debug{display:none;position:fixed;bottom:4px;left:5px;color:#725e9a;font:9px monospace}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud" id="hud">
+<div>
+<div class="hud-label">SCORE</div>
+<div class="hud-value" id="score">0</div>
+<div class="combo" id="combo"></div>
+</div>
+<div class="hud-right">
+<div class="hud-label">CORE</div>
+<div class="pips" id="pips"></div>
+</div>
+</div>
+
+<div class="bossbar" id="bossbar">
+<div class="bossname" id="bossname">⚠ THE OVERLORD ⚠</div>
+<div class="boss-track"><div class="boss-fill" id="bossfill"></div></div>
+</div>
+
+<div class="abil"><button class="btn" id="emp">EMP</button><button class="btn" id="slow">SLOW</button></div>
+<button class="icon-btn" id="mute">♪</button>
+
+<div class="screens">
+
+<section class="screen active" id="start">
+<div class="panel">
+<div class="eyebrow">NEON ARCADE SYSTEM // 002</div>
+<h1 class="title">REBOUND</h1>
+<div class="eyebrow" style="color:#ff38c8">2 // AFTERMATH</div>
+<p class="lede">The Doorman fell, and the city's power fell with it. Something is crawling through the wreckage, building itself a crown from the Overlord's remains.</p>
+<div class="section-title">CONTROLS FOR COMPUTER</div>
+<ul class="keys">
+<li><span class="kbd">TOUCH / MOUSE</span> Move your shield</li>
+<li><span class="kbd">← → / A D</span> Move shield with keys</li>
+<li><span class="kbd">Q</span> EMP: wipe incoming fire</li>
+<li><span class="kbd">E</span> Slow time</li>
+<li><span class="kbd">P / ESC</span> Pause</li>
+<li><span class="kbd">M</span> Toggle sound</li>
+</ul>
+<div class="section-title">THREAT DATABASE</div>
+<ul class="roster"><li>Drifter</li><li>Chaser</li><li>Lancer</li><li>Warden</li><li>Sentry</li><li>Star entity</li><li>The Salvager</li></ul>
+<button type="button" class="btn primary" id="play" onclick="window.reboundStart()">START GAME</button>
+<button class="btn" id="open-achievements" style="width:100%;margin-top:9px">🏆 ACHIEVEMENTS</button>
+<p class="foot">Five hits and your core is lost. Upgrades arrive at 2.5k, 8k, 20k and every 20k after. The Salvager appears at 15k.</p>
+</div>
+</section>
+
+<section class="screen" id="achievements">
+<div class="panel">
+<div class="eyebrow gold-text">NEON ARCADE // RECORDS</div>
+<h2 class="title gold-text" style="font-size:43px">TROPHIES</h2>
+<p class="lede">Accomplishments saved across all runs.</p>
+<div id="achievement-list" class="achievement-list"></div>
+<p class="foot" id="achievement-count"></p>
+<button class="btn primary" id="close-achievements">BACK</button>
+</div>
+</section>
+
+<section class="screen" id="pause">
+<div class="panel">
+<div class="eyebrow">SYSTEM PAUSED</div>
+<h2 class="title" style="font-size:48px">PAUSED</h2>
+<p class="lede">The arena is waiting for you.</p>
+<div class="row">
+<button class="btn primary" id="resume">RESUME</button>
+<button class="btn" id="quit">END RUN</button>
+</div>
+</div>
+</section>
+
+<section class="screen" id="upgrade">
+<div class="panel upgrade-panel">
+<div class="eyebrow gold-text">◆ CORE ENHANCEMENT AVAILABLE ◆</div>
+<h2 class="title gold-text" style="font-size:48px">UPGRADE</h2>
+<p class="lede">Choose one enhancement. Permanent for this run.</p>
+<div class="upgrade-options">
+<button class="upgrade-btn" id="upgrade-health"><strong>✦ MORE HEALTH</strong><span>Increase maximum core health by 1 and restore 1 health immediately.</span></button>
+<button class="upgrade-btn" id="upgrade-shield"><strong>✦ LONGER SHIELD</strong><span>Increase shield coverage by 35%.</span></button>
+</div>
+<div class="upgrade-options"><button class="upgrade-btn" id="upgrade-fire"><strong>✦ HOT REBOUND</strong><span>Reflected shots fly 25% faster.</span></button><button class="upgrade-btn" id="upgrade-chain"><strong>✦ OVERCHAIN</strong><span>Raise the chain multiplier cap by 5.</span></button></div>
+<p class="foot">GOLDEN ENHANCEMENTS // ONE CHOICE PER MILESTONE</p>
+</div>
+</section>
+
+<section class="screen" id="over">
+<div class="panel">
+<div class="eyebrow">SIGNAL LOST</div>
+<h2 class="title" style="font-size:48px">RUN OVER</h2>
+<div class="section-title">ARENA EVALUATION</div>
+<div id="evaluation" class="lede" style="padding:12px;border:1px solid #00f5ff55;border-radius:10px;background:#080b1d;margin:10px 0 16px"></div>
+<div class="stats">
+<div><div class="stat-label">SCORE</div><div class="stat-value" id="over-score">0</div></div>
+<div><div class="stat-label">BEST</div><div class="stat-value" id="over-best">0</div></div>
+<div><div class="stat-label">DEFEATED</div><div class="stat-value" id="over-kills">0</div></div>
+<div><div class="stat-label">BEST CHAIN</div><div class="stat-value" id="over-chain">0</div></div>
+</div>
+<button type="button" class="btn primary" id="restart" onclick="window.reboundStart()">PLAY AGAIN</button>
+</div>
+</section>
+
+<section class="screen" id="credits">
+<div class="panel" style="text-align:center">
+<div class="eyebrow gold-text">NEON ARCADE SYSTEM // FINAL RECORD</div>
+<h2 class="title" style="font-size:52px">REBOUND</h2>
+<p class="lede" style="font-size:17px;color:#fff">NEON CITY IS YOURS. FOR NOW.</p>
+<div class="section-title">FINAL EVALUATION</div>
+<div class="stats">
+<div><div class="stat-label">FINAL SCORE</div><div class="stat-value" id="credits-score">0</div></div>
+<div><div class="stat-label">ENEMIES DEFEATED</div><div class="stat-value" id="credits-kills">0</div></div>
+</div>
+<p class="lede">Inside the Salvager is an access key stamped with a laboratory seal. Someone was feeding it parts.</p>
+<div style="height:1px;background:#a855ff66;margin:22px 0"></div>
+<p class="eyebrow">NEXT SIGNAL...</p>
+<h2 style="font:bold 27px monospace;color:var(--gold);margin:16px 0;text-shadow:0 0 15px #ffd75e">THE LABORATORY</h2>
+<p class="lede">The story continues.</p>
+<button class="btn primary" id="credits-menu">RETURN TO MENU</button>
+</div>
+</section>
+
+</div>
+
+<div class="toast" id="toast"><strong>ACHIEVEMENT UNLOCKED</strong><span id="toast-name"></span></div>
+<div class="debug" id="debug"></div>
+
+<script>
+(()=>{
+'use strict';
+
+const TAU=Math.PI*2,FORGIVE=.055,$=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),norm=a=>{a=(a+Math.PI)%TAU;if(a<0)a+=TAU;return a-Math.PI},diff=(a,b)=>norm(a-b),d2=(x,y,a,b)=>(x-a)**2+(y-b)**2;
+const MAX_CHAIN_MULTIPLIER=10;
+const BOSS_LEVELS=[
+{score:15000,id:'salvager',name:'THE SALVAGER',hp:90,color:'#ff873d',r:42}
+];
+
+let SHIELD_HALF=.48,MAX_CORE=5,W=0,H=0,cx=0,cy=0,R=0,S=1,shieldR=0,coreR=0,bg,stars=[],keys={},pointer={active:false,angle:-Math.PI/2},muted=false,audio=null,last=performance.now(),acc=0,frames=0,fps=0,fpsTime=last;
+
+const canvas=$('game'),ctx=canvas.getContext('2d');
+const colors={drifter:'#ff4d91',chaser:'#ff873d',lancer:'#b56bff',warden:'#00d9ff',sentry:'#ffe45c',star:'#ffb6ff',boss:'#ff38c8'};
+
+const ENEMY={
+drifter:{r:13,sides:6,drift:[4,8],cool:[1.5,2.5],charge:.45,points:100},
+chaser:{r:10.5,sides:3,drift:[30,30],points:125},
+lancer:{r:11.5,sides:4,drift:[5,9],cool:[3.1,4.3],charge:.8,points:150},
+warden:{r:14,sides:5,drift:[4,7],cool:[3.4,4.6],charge:.9,points:175},
+sentry:{r:15,sides:8,drift:[3,6],cool:[3.6,4.8],charge:.95,points:200},
+star:{r:19,sides:5,drift:[2.5,4],cool:[4.2,5.4],charge:1.1,points:250}
+};
+
+const ACH=[
+['first','FIRST CONTACT','Defeat your first enemy.'],
+['score','GETTING STARTED','Reach 1,000 points.'],
+['combo','COMBO MASTER','Reach a 10x chain.'],
+['survivor','SURVIVOR','Defeat 50 enemies.'],
+['elite','ELITE HUNTER','Defeat 10 elite enemies.'],
+['boss','CITY RECLAIMED','Defeat The Salvager.'],
+['upgrades','FULLY CHARGED','Choose 3 upgrades in one run.']
+];
+
+let unlocked={};
+try{unlocked=JSON.parse(localStorage.getItem('rebound2Achievements')||'{}')||{}}catch(e){}
+
+function renderAchievements(){
+let list=$('achievement-list');list.innerHTML='';let count=0;
+for(let a of ACH){
+let done=!!unlocked[a[0]];
+if(done)count++;
+let el=document.createElement('div');
+el.className='achievement-item'+(done?' unlocked':'');
+el.innerHTML='<div class="achievement-name">'+(done?'✦ ':'◇ ')+a[1]+'</div><div class="achievement-desc">'+a[2]+'</div><div class="achievement-status">'+(done?'✓ UNLOCKED':'LOCKED')+'</div>';
+list.appendChild(el)
+}
+$('achievement-count').textContent=count+' / '+ACH.length+' ACHIEVEMENTS UNLOCKED'
+}
+
+function unlock(id){
+if(unlocked[id])return;
+let a=ACH.find(x=>x[0]===id);if(!a)return;
+unlocked[id]=true;
+try{localStorage.setItem('rebound2Achievements',JSON.stringify(unlocked))}catch(e){}
+$('toast-name').textContent=a[1];
+$('toast').classList.add('show');
+clearTimeout(window.toastTimer);
+window.toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3000);
+sound(1050,.16,'triangle');
+renderAchievements()
+}
+
+function checkAchievements(){
+if(G.kills>=1)unlock('first');
+if(G.score>=1000)unlock('score');
+if(G.combo>=10)unlock('combo');
+if(G.kills>=50)unlock('survivor');
+if(G.eliteKills>=10)unlock('elite');
+if(G.upgradesChosen>=3)unlock('upgrades')
+}
+
+function chainMultiplier(){return Math.min(MAX_CHAIN_MULTIPLIER+(G.chainBonus||0),Math.max(1,G.combo))}
+let gunLevel=Math.min(3,Math.max(0,Number(localStorage.getItem('rebound2GunLevel')||0)));
+
+let G={
+mode:'menu',clock:0,time:0,score:0,best:Number(localStorage.getItem('rebound2Best')||0),
+combo:0,chain:0,kills:0,eliteKills:0,upgradesChosen:0,healProgress:0,
+health:5,shieldAngle:-Math.PI/2,shieldVel:0,shieldFlash:0,shake:0,hurt:0,
+spawnTimer:1,debrisTimer:5,enemies:[],shots:[],parts:[],pops:[],
+boss:null,bossStage:0,upgradeIndex:0,glitch:0
+};
+
+function sound(freq=500,dur=.08,type='sine'){
+if(muted)return;
+try{
+audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+if(audio.state==='suspended')audio.resume();
+let o=audio.createOscillator(),g=audio.createGain();
+o.type=type;o.frequency.value=freq;
+g.gain.setValueAtTime(.07,audio.currentTime);
+g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);
+o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)
+}catch(e){}
+}
+
+function resize(){
+W=innerWidth;H=innerHeight;
+let d=Math.min(devicePixelRatio||1,2);
+canvas.width=W*d;canvas.height=H*d;
+canvas.style.width=W+'px';canvas.style.height=H+'px';
+ctx.setTransform(d,0,0,d,0,0);
+cx=W/2;cy=H/2;R=Math.min(W*.46,H*.42);
+S=clamp(R/320,.62,1.25);shieldR=R*.6;coreR=19*S;
+bg=document.createElement('canvas');bg.width=W*d;bg.height=H*d;
+let b=bg.getContext('2d');b.setTransform(d,0,0,d,0,0);
+let gr=b.createRadialGradient(cx,cy*.9,0,cx,cy,Math.max(W,H)*.8);
+gr.addColorStop(0,'#20103c');gr.addColorStop(.5,'#100b24');gr.addColorStop(1,'#05030d');
+b.fillStyle=gr;b.fillRect(0,0,W,H);
+for(let x=0,i=0;x<W;i++){
+let w=28+(i*37)%34,h=H*(.08+((i*53)%19)/100);
+b.fillStyle='#0b0719';b.beginPath();b.moveTo(x,H);b.lineTo(x,H-h);b.lineTo(x+w*.6,H-h-(i%3)*9);b.lineTo(x+w,H-h+14);b.lineTo(x+w,H);b.fill();
+for(let y=H-h+22;y<H-8;y+=14)for(let k=6;k<w-6;k+=11)if((i*7+k*3+Math.floor(y))%11<2){b.fillStyle=i%2?'#00f5ff44':'#ff38c844';b.fillRect(x+k,y,4,5)}
+x+=w+3
+}
+stars=[];
+for(let i=0;i<Math.min(130,Math.max(45,W*H/13000));i++)stars.push({x:Math.random()*W,y:Math.random()*H,r:rand(.4,1.5),a:rand(.1,.6),p:rand(0,6.28),v:rand(.5,2)})
+}
+
+function burst(x,y,n,col,speed=200){
+for(let i=0;i<n&&G.parts.length<500;i++){
+let a=rand(0,TAU),v=rand(speed*.2,speed);
+G.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.25,.7),max:.7,size:rand(1,3)*S,color:col})
+}
+}
+
+function sparks(x,y,a,n=8){
+for(let i=0;i<n;i++){
+let q=a+rand(-.7,.7),v=rand(80,260);
+G.parts.push({x,y,vx:Math.cos(q)*v,vy:Math.sin(q)*v,life:.35,max:.35,size:2*S,color:'#00f5ff'})
+}
+}
+
+function pop(x,y,text,color='#00f5ff'){G.pops.push({x,y,text,color,life:.9,max:.9})}
+
+function updateHud(){
+$('score').textContent=G.score.toLocaleString();
+$('combo').textContent=G.combo>0?'CHAIN ×'+G.combo+'  •  SCORE ×'+chainMultiplier():'';
+$('pips').innerHTML='';
+for(let i=0;i<MAX_CORE;i++){
+let p=document.createElement('div');
+p.className='pip'+(i>=G.health?' out':'');
+$('pips').appendChild(p)
+}
+if(G.boss){
+$('bossbar').classList.add('show');
+$('bossname').textContent='⚠ '+G.boss.name+' ⚠';
+$('bossfill').style.width=clamp(G.boss.hp/G.boss.maxHp*100,0,100)+'%';
+$('bossfill').style.background=G.boss.id==='doorman'?'linear-gradient(90deg,#ff873d,#ffd75e,#fff)':G.boss.id==='codebreaker'?'linear-gradient(90deg,#6130ff,#a855ff,#00f5ff)':'linear-gradient(90deg,#ff3030,#ff38c8,#00f5ff)'
+}else $('bossbar').classList.remove('show')
+}
+
+function show(name){
+['start','pause','upgrade','over','achievements','credits'].forEach(n=>$(n).classList.toggle('active',n===name))
+}
+
+function milestone(i){return i===0?2500:i===1?8000:20000+(i-2)*20000}
+
+function reset(){
+G.time=G.score=G.combo=G.chain=G.kills=G.eliteKills=G.upgradesChosen=G.healProgress=0;
+G.health=5;MAX_CORE=5;SHIELD_HALF=.48;G.upgradeIndex=0;
+G.shieldAngle=-Math.PI/2;G.shieldVel=G.shieldFlash=G.shake=G.hurt=0;
+G.spawnTimer=1;G.debrisTimer=5;G.enemies=[];G.shots=[];G.parts=[];G.pops=[];
+G.fireBoost=1;G.chainBonus=G.slow=G.empCd=G.slowCd=0;
+G.boss=null;G.bossStage=0;G.glitch=0;G.mode='playing';
+updateHud()
+}
+
+function start(){
+reset();show(null);$('hud').classList.add('show');
+pointer.active=false;sound(660,.1)
+}
+
+function endRun(){
+G.mode='over';G.best=Math.max(G.best,G.score);
+try{localStorage.setItem('rebound2Best',G.best)}catch(e){}
+$('over-score').textContent=G.score.toLocaleString();
+$('over-best').textContent=G.best.toLocaleString();
+$('over-kills').textContent=G.kills;
+$('over-chain').textContent=G.chain?'×'+G.chain:'—';
+let rank=G.score>=100000?'S // LEGENDARY':G.score>=50000?'A // ELITE':G.score>=20000?'B // VETERAN':G.score>=7500?'C // SURVIVOR':G.score>=2000?'D // ROOKIE':'E // RECRUIT';
+$('evaluation').innerHTML='<b style="color:#ffd75e;font:bold 20px monospace">'+rank+'</b><br><span style="font-size:12px">Survived '+Math.floor(G.time)+' seconds · '+G.kills+' enemies defeated · best chain ×'+G.chain+' · '+G.eliteKills+' elite kills</span><br><span style="font-size:11px;color:#00f5ff">GUN SYSTEM: '+(gunLevel?'LEVEL '+gunLevel+' UNLOCKED':'STANDARD')+'</span>';
+show('over');$('hud').classList.remove('show');$('bossbar').classList.remove('show');
+sound(110,.4,'sawtooth')
+}
+
+function finishGame(){
+G.mode='credits';
+G.best=Math.max(G.best,G.score);
+try{localStorage.setItem('rebound2Best',G.best)}catch(e){}
+$('credits-score').textContent=G.score.toLocaleString();
+$('credits-kills').textContent=G.kills.toLocaleString();
+show('credits');$('hud').classList.remove('show');$('bossbar').classList.remove('show');
+burst(cx,cy,100,'#ffd75e',400);
+sound(880,.5,'triangle');
+setTimeout(()=>sound(1100,.7,'triangle'),450)
+}
+
+function pause(){
+if(G.mode==='playing'){G.mode='paused';show('pause');$('hud').classList.remove('show')}
+else if(G.mode==='paused'){G.mode='playing';show(null);$('hud').classList.add('show')}
+}
+
+function openUpgrade(){
+if(G.mode!=='playing')return;
+G.mode='upgrade';show('upgrade');$('hud').classList.remove('show');$('bossbar').classList.remove('show');sound(740,.2)
+}
+
+function chooseUpgrade(type){
+if(G.mode!=='upgrade')return;
+if(type==='health'){
+MAX_CORE++;G.health=Math.min(MAX_CORE,G.health+1);
+pop(cx,cy-coreR*2,'MAX CORE +1','#ffd75e')
+}else if(type==='fire'){G.fireBoost*=1.25}
+else if(type==='chain'){G.chainBonus+=5}
+else{
+SHIELD_HALF=Math.min(1.25,SHIELD_HALF*1.35);
+pop(cx,cy-coreR*2,'SHIELD EXPANDED','#ffd75e')
+}
+burst(cx,cy,25,'#ffd75e',200);
+G.upgradeIndex++;G.upgradesChosen++;checkAchievements();
+G.mode='playing';show(null);$('hud').classList.add('show');updateHud();sound(950,.2,'triangle')
+}
+
+function checkUpgrade(){if(G.mode==='playing'&&G.score>=milestone(G.upgradeIndex))openUpgrade()}
+
+function pickType(){
+let t=G.time,p=[['drifter',1]];
+if(t>16)p.push(['chaser',.55]);
+if(t>24)p.push(['lancer',.5]);
+if(t>30)p.push(['sentry',.32]);
+if(t>38)p.push(['warden',.42]);
+if(t>52)p.push(['star',.24]);
+let total=p.reduce((s,x)=>s+x[1],0),n=Math.random()*total;
+for(let x of p){n-=x[1];if(n<=0)return x[0]}
+return'drifter'
+}
+
+function spawnEnemy(angle,type,opts){
+let kind=type||pickType(),def=ENEMY[kind],a=angle==null?rand(0,TAU):angle,o=opts||{},elite=!!o.elite;
+let hp=elite?(kind==='warden'?3:2):(kind==='star'?3:1);
+let e={type:kind,color:elite?'#ffd75e':colors[kind],elite,hp,maxHp:hp,ang:a,radius:R*.96,x:0,y:0,r:def.r*S*(elite?1.16:1),spin:rand(0,TAU),spinV:rand(-.9,.9),orbit:(Math.random()<.5?-1:1)*rand(.014,.042),drift:rand(...def.drift)*S*(elite?1.05:1)*.6,fireTimer:def.cool?rand(...def.cool)*1.5:rand(1.8,3),chargeTime:def.charge||.45,charge:0,sides:def.sides};
+e.x=cx+Math.cos(a)*e.radius;e.y=cy+Math.sin(a)*e.radius;
+G.enemies.push(e);
+if(elite)pop(e.x,e.y-e.r,'ELITE DETECTED','#ffd75e');
+return e
+}
+
+function spawnBoss(){
+if(G.boss||G.bossStage>=BOSS_LEVELS.length)return;
+let def=BOSS_LEVELS[G.bossStage];
+G.enemies=[];G.shots=[];
+G.boss={
+type:'boss',id:def.id,name:def.name,color:def.color,
+ang:-Math.PI/2,radius:R*.96,x:cx,y:cy-R*.96,r:def.r*S,
+spin:0,spinV:1,orbit:.22,fireTimer:1.2,
+hp:def.hp,maxHp:def.hp,phase:0,charge:0,
+attack:0,shielded:false,cloneTimer:0
+};
+G.enemies.push(G.boss);
+pop(cx,cy-R*.6,def.name+' HAS ARRIVED',def.color);
+burst(cx,cy-R*.96,65,def.color,340);
+sound(65,.9,'sawtooth');
+updateHud()
+}
+
+function fire(e){
+let base=Math.atan2(cy-e.y,cx-e.x);
+let speed=R*(.24+.12*Math.min(1,G.time/90));
+let launch=(a,sp,r)=>G.shots.push({x:e.x+Math.cos(a)*e.r,y:e.y+Math.sin(a)*e.r,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r,friendly:false,checked:false});
+if(e.type==='boss'){
+let ratio=e.hp/e.maxHp;
+let enraged=ratio<=.4;
+let phase=e.phase++%4;
+if(e.id==='overlord'){
+let boost=enraged?1.65:1.15;
+if(phase===0){
+let count=enraged?13:9;
+for(let i=0;i<count;i++)launch(base+(i-(count-1)/2)*(enraged?.15:.19),speed*.95*boost,6*S)
+}else if(phase===1){
+let count=enraged?22:16;
+for(let i=0;i<count;i++)launch(i*TAU/count+e.ang+G.clock*.35,speed*.78*boost,5*S)
+}else if(phase===2){
+for(let i=0;i<(enraged?9:6);i++)launch(base+(i-(enraged?4:2.5))*.12,speed*1.4*boost,5.5*S)
+}else{
+for(let i=0;i<(enraged?12:8);i++)launch(base+Math.sin(i*2.4+G.clock)*.65,speed*boost,5*S)
+}
+}
+if(e.id==='salvager'){
+let k=enraged?1.35:1;
+if(phase===0){for(let i=-3;i<=3;i++)launch(base+i*.17,speed*.85*k,6*S)}
+else if(phase===1){let gap=Math.floor(rand(0,16));for(let i=0;i<16;i++)if((i-gap+16)%16>2)launch(i*TAU/16,speed*.6*k,5*S)}
+else if(phase===2){for(let i=-1;i<=1;i++){launch(base+i*.45,speed*.55*k,10*S);G.shots[G.shots.length-1].debris=true;G.shots[G.shots.length-1].spin=0}}
+else{for(let i=0;i<10;i++)launch(base+(i-4.5)*.12,speed*(.55+i*.06)*k,5*S)}
+}
+if(e.id==='codebreaker'){
+let boost=enraged?1.45:1;
+if(phase===0){
+for(let i=0;i<3;i++){
+let a=base+(i-1)*.38;
+launch(a,speed*.9*boost,7*S);
+launch(a+Math.PI/2,speed*.55*boost,5*S)
+}
+}else if(phase===1){
+let count=enraged?20:14;
+for(let i=0;i<count;i++)launch(i*TAU/count+G.clock*.65,speed*.72*boost,5*S)
+}else if(phase===2){
+for(let i=0;i<7;i++)launch(base+(i-3)*.2,speed*(i%2?.75:1.25)*boost,5.5*S)
+}else{
+for(let i=0;i<12;i++)launch(base+Math.sin(i*1.7+G.clock*2)*.7,speed*.9*boost,5*S)
+}
+G.glitch=1.2
+}
+if(e.id==='doorman'){
+let boost=enraged?1.7:1;
+if(phase===0){
+let count=enraged?18:12;
+for(let i=0;i<count;i++)launch(i*TAU/count+G.clock*.15,speed*.65*boost,6*S)
+}else if(phase===1){
+for(let i=0;i<(enraged?11:7);i++)launch(base+(i-(enraged?5:3))*.13,speed*1.25*boost,7*S)
+}else if(phase===2){
+for(let i=0;i<5;i++){
+launch(base+(i-2)*.32,speed*.8*boost,8*S);
+launch(base+(i-2)*.32+Math.PI,speed*.8*boost,8*S)
+}
+}else{
+let count=enraged?24:16;
+for(let i=0;i<count;i++)launch(i*TAU/count+G.clock*.5,speed*.9*boost,6*S)
+}
+}
+sparks(e.x,e.y,base,22);
+return
+}
+if(e.type==='star'){for(let off of [-.32,0,.32])launch(base+off,speed*.25,9*S);return}
+if(e.type==='lancer'){launch(base,speed*1.1,3.5*S);return}
+if(e.type==='sentry'){for(let off of [-.21,0,.21])launch(base+off,speed*.6,4*S);return}
+if(e.type==='warden'){for(let off of [-.052,.052])launch(base+off,speed*.7,4.3*S);return}
+launch(base+rand(-.014,.014),speed,4.8*S)
+}
+
+function reflect(p,a){
+let speed=Math.hypot(p.vx,p.vy)*1.24*G.fireBoost,dir=a+clamp(G.shieldVel*.045,-.26,.26);
+p.friendly=true;p.checked=true;p.damage=1+gunLevel;p.r=(6+gunLevel*1.5)*S;
+p.vx=Math.cos(dir)*speed;p.vy=Math.sin(dir)*speed;
+p.x=cx+Math.cos(a)*(shieldR+3);p.y=cy+Math.sin(a)*(shieldR+3);
+G.shieldFlash=1;sparks(p.x,p.y,dir,10);sound(700+G.combo*25,.06)
+}
+
+function registerKill(elite=false){
+G.kills++;if(elite)G.eliteKills++;G.healProgress++;
+if(G.healProgress>=2){
+G.healProgress=0;
+if(G.health<MAX_CORE){
+G.health++;pop(cx,cy-coreR*2,'CORE +1','#00f5ff');
+burst(cx,cy,18,'#00f5ff',180);sound(880,.18)
+}
+}
+checkAchievements()
+}
+
+function killEnemy(i){
+let e=G.enemies[i];if(!e)return;
+G.combo++;G.chain=Math.max(G.chain,G.combo);
+let multiplier=chainMultiplier();
+let basePoints=ENEMY[e.type].points*(e.elite?2:1);
+let pts=basePoints*multiplier;
+G.score+=pts;
+registerKill(!!e.elite);checkAchievements();
+pop(e.x,e.y-e.r,'+'+pts+'  ('+multiplier+'×)',e.elite?'#ffd75e':'#00f5ff');
+burst(e.x,e.y,e.elite?28:18,e.elite?'#ffd75e':e.color,e.elite?300:250);
+G.enemies.splice(i,1);
+updateHud();sound(260+G.combo*35,.13,'triangle')
+}
+
+function defeatBoss(){
+let e=G.boss;if(!e)return;
+let stage=G.bossStage;
+G.combo++;G.chain=Math.max(G.chain,G.combo);
+let multiplier=chainMultiplier();
+let bossPoints=(stage===0?10000:stage===1?25000:50000)*multiplier;
+G.score+=bossPoints;
+registerKill();
+if(stage===0)unlock('boss');
+if(stage===1)unlock('codebreaker');
+if(stage===2)unlock('doorman');
+gunLevel=Math.min(3,gunLevel+1);
+try{localStorage.setItem('rebound2GunLevel',String(gunLevel))}catch(err){}
+pop(e.x,e.y,'BOSS DEFEATED • +'+bossPoints+' • GUN LV '+gunLevel,'#ffd75e');
+burst(e.x,e.y,100,e.color,420);
+G.enemies=[];G.shots=[];G.boss=null;G.bossStage++;
+checkAchievements();updateHud();
+sound(180,.4,'sawtooth');
+setTimeout(()=>sound(880,.35,'triangle'),180);
+if(stage===BOSS_LEVELS.length-1){
+setTimeout(()=>{if(G.mode==='playing')finishGame()},1000)
+}else{
+pop(cx,cy-coreR*2,'GUN SYSTEM UPGRADED','#ffd75e')
+}
+}
+
+function hitEnemy(i,x,y,damage=1){
+let e=G.enemies[i];if(!e)return;
+e.hp-=damage;burst(x,y,8,e.type==='star'?'#ffb6ff':'#ffd75e',150);
+if(e.hp<=0)killEnemy(i);
+else{pop(e.x,e.y-e.r,'HIT • '+e.hp,'#ffd75e');sound(480,.07,'square')}
+}
+
+function damage(){
+if(G.mode!=='playing')return;
+G.health--;G.shake=17;G.hurt=1;
+burst(cx,cy,25,'#ff38c8',280);updateHud();sound(100,.25,'sawtooth');
+if(G.health<=0)endRun()
+}
+
+function updateShield(dt){
+let l=keys.ArrowLeft||keys.KeyA,r=keys.ArrowRight||keys.KeyD,step=0;
+if(l||r)step=((r?1:0)-(l?1:0))*8.5*dt;
+else if(pointer.active)step=clamp(diff(pointer.angle,G.shieldAngle),-17*dt,17*dt);
+G.shieldAngle=norm(G.shieldAngle+step);G.shieldVel=dt?step/dt:0
+}
+
+function updateEnemies(dt){
+let hover=shieldR*1.16;
+for(let i=G.enemies.length-1;i>=0;i--){
+let e=G.enemies[i];e.ang+=e.orbit*dt;e.spin+=e.spinV*dt;
+if(e.type==='boss'){
+let ratio=e.hp/e.maxHp,enraged=ratio<=.4;
+let orbitSpeed=e.id==='overlord'?(enraged?.55:.3):e.id==='codebreaker'?(enraged?.72:.42):(enraged?.34:.16);
+e.orbit=orbitSpeed;
+e.radius=R*(e.id==='doorman'?.91:enraged?.84:.92)+Math.sin(G.clock*(enraged?3:1.5))*R*(enraged?.07:.035);
+e.x=cx+Math.cos(e.ang)*e.radius;
+e.y=cy+Math.sin(e.ang)*e.radius;
+e.spin+=dt*(enraged?3.2:1.2);
+e.fireTimer-=dt;
+e.charge=clamp(1-e.fireTimer/(enraged?.45:.7),0,1);
+if(e.fireTimer<=0){
+fire(e);
+let base=e.id==='overlord'?(enraged?.7:1.2):e.id==='codebreaker'?(enraged?.62:1.05):(enraged?.55:1.15);
+e.fireTimer=rand(base,base+.28);
+e.charge=0
+}
+continue
+}
+if(e.type==='chaser'||e.radius>hover)e.radius-=e.drift*dt;
+e.x=cx+Math.cos(e.ang)*e.radius;e.y=cy+Math.sin(e.ang)*e.radius;
+if(e.type!=='chaser'){
+e.fireTimer-=dt;
+e.charge=e.fireTimer<e.chargeTime?clamp(1-e.fireTimer/e.chargeTime,0,1):0;
+if(e.fireTimer<=0){
+fire(e);e.fireTimer=rand(...ENEMY[e.type].cool)*1.55*(1-Math.min(.2,G.time/260))+.6;e.charge=0
+}
+}else{
+let d=Math.hypot(e.x-cx,e.y-cy);
+if(d<=shieldR+e.r){
+let a=Math.atan2(e.y-cy,e.x-cx);
+if(Math.abs(diff(a,G.shieldAngle))<=SHIELD_HALF+FORGIVE){
+sparks(cx+Math.cos(a)*shieldR,cy+Math.sin(a)*shieldR,a,12);
+if(e.elite){
+e.hp--;
+if(e.hp<=0){killEnemy(i);continue}
+e.radius=Math.min(R*.96,e.radius+35*S);e.orbit*=-1
+}else{killEnemy(i);continue}
+}
+}
+}
+if(e.radius<coreR+e.r*.8){
+burst(e.x,e.y,14,'#ff38c8',220);G.enemies.splice(i,1);damage()
+}
+}
+}
+
+function updateShots(dt){
+for(let i=G.shots.length-1;i>=0;i--){
+let p=G.shots[i];
+p.x+=p.vx*dt;p.y+=p.vy*dt;
+if(p.debris)p.spin+=dt*2.8;
+let dx=p.x-cx,dy=p.y-cy,rad=Math.hypot(dx,dy),dead=false;
+if(p.friendly){
+for(let j=G.enemies.length-1;j>=0;j--){
+let e=G.enemies[j],rr=e.r+p.r+9*S;
+if(d2(p.x,p.y,e.x,e.y)<rr*rr){
+if(e.type==='boss'){
+let ratio=e.hp/e.maxHp;
+let shielded=e.id==='doorman'&&ratio>.55&&Math.floor(G.clock*1.6)%3===0;
+if(!shielded){
+let damageAmount=p.damage||1;
+if(e.id==='doorman'&&ratio<=.55)damageAmount*=1.2;
+e.hp-=damageAmount;
+burst(p.x,p.y,5,e.color,130);
+if(e.hp<=0)defeatBoss()
+}else{
+pop(e.x,e.y-e.r,'SHIELDED','#ffd75e');
+burst(p.x,p.y,5,'#ffd75e',100)
+}
+}else hitEnemy(j,p.x,p.y,p.damage||1);
+dead=true;break
+}
+}
+if(!dead&&rad>R*1.04)dead=true
+}else{
+if(!p.checked&&rad<=shieldR){
+p.checked=true;
+let a=Math.atan2(dy,dx);
+if(Math.abs(diff(a,G.shieldAngle))<=SHIELD_HALF+FORGIVE){reflect(p,a);continue}
+}
+if(rad<coreR+p.r){
+if(p.debris)burst(p.x,p.y,10,'#ffd75e',160);
+else{burst(p.x,p.y,10,'#ff38c8',200);damage()}
+dead=true
+}else if(rad>R*1.2)dead=true
+}
+if(dead)G.shots.splice(i,1)
+}
+}
+
+function emp(){
+if(G.mode!=='playing'||G.empCd>0)return;
+G.empCd=18;G.shots=[];
+for(let e of G.enemies){if(e.type==='boss')e.hp=Math.max(1,e.hp-6);else{e.fireTimer+=3;e.charge=0}}
+burst(cx,cy,90,'#00f5ff',520);G.shake=10;sound(90,.5,'square');updateHud()
+}
+function slowTime(){
+if(G.mode!=='playing'||G.slowCd>0)return;
+G.slow=4;G.slowCd=22;pop(cx,cy-coreR*3,'TIME SLOWED','#a855ff');sound(220,.5)
+}
+function abilityHud(){
+for(let [id,label,cd] of [['emp','EMP',G.empCd],['slow','SLOW',G.slowCd]]){
+let b=$(id),t=cd>0?label+' '+Math.ceil(cd):label;
+if(b.textContent!==t){b.textContent=t;b.style.opacity=cd>0?.45:1}
+}
+}
+
+function update(dt){
+G.clock+=dt;
+if(G.mode==='playing'){
+G.time+=dt;updateShield(dt);
+G.empCd=Math.max(0,(G.empCd||0)-dt);G.slowCd=Math.max(0,(G.slowCd||0)-dt);
+const w=G.slow>0?.4:1;G.slow=Math.max(0,G.slow-dt);abilityHud();
+let nextBoss=BOSS_LEVELS[G.bossStage];
+if(!G.boss&&nextBoss&&G.score>=nextBoss.score)spawnBoss();
+if(!G.boss){
+G.spawnTimer-=dt*w;
+let max=Math.min(5,2+Math.floor(G.time/38));
+if(G.spawnTimer<=0&&G.enemies.length<max){
+let chance=G.score>=30000?clamp(.05+(G.score-30000)/600000,.05,.18):0;
+spawnEnemy(null,null,{elite:G.score>=30000&&Math.random()<chance});
+G.spawnTimer=Math.max(1.8,3.8-G.time*.012)
+}
+}
+G.debrisTimer-=dt*w;
+if(G.debrisTimer<=0&&G.time>18){
+let a=rand(0,TAU),sp=R*.22;
+G.shots.push({x:cx+Math.cos(a)*R*.99,y:cy+Math.sin(a)*R*.99,vx:-Math.cos(a)*sp,vy:-Math.sin(a)*sp,r:10*S,friendly:false,checked:false,debris:true,spin:rand(0,6.28)});
+G.debrisTimer=rand(9,13)
+}
+updateEnemies(dt*w);updateShots(dt*w);checkUpgrade();
+G.shake=Math.max(0,G.shake-G.shake*7*dt-4*dt);
+G.hurt=Math.max(0,G.hurt-dt*2.2);
+G.shieldFlash=Math.max(0,G.shieldFlash-dt*3.4);
+G.glitch=Math.max(0,G.glitch-dt)
+}else if(G.mode==='menu'||G.mode==='over'||G.mode==='credits'){
+G.shieldAngle=norm(G.shieldAngle+dt*.42)
+}
+for(let i=G.parts.length-1;i>=0;i--){
+let p=G.parts[i];
+p.x+=p.vx*dt;p.y+=p.vy*dt;
+p.vx-=p.vx*2.6*dt;p.vy-=p.vy*2.6*dt;
+p.life-=dt;if(p.life<=0)G.parts.splice(i,1)
+}
+for(let i=G.pops.length-1;i>=0;i--){
+let p=G.pops[i];p.y-=30*dt;p.life-=dt;
+if(p.life<=0)G.pops.splice(i,1)
+}
+}
+
+function background(){
+ctx.drawImage(bg,0,0,W,H);
+for(let s of stars){
+ctx.globalAlpha=s.a*(.55+.45*Math.sin(G.clock*s.v+s.p));
+ctx.fillStyle='#d9caff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,TAU);ctx.fill()
+}
+ctx.globalAlpha=1
+}
+
+function arena(){
+ctx.save();
+ctx.strokeStyle=G.glitch>0?'#a855ff88':'#a855ff33';
+ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.stroke();
+for(let i=0;i<32;i++){
+let a=i*TAU/32,r=R-(i%4===0?11:5)*S;
+ctx.strokeStyle='#a855ff44';ctx.beginPath();
+ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+ctx.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);ctx.stroke()
+}
+ctx.setLineDash([2,9]);ctx.strokeStyle='#00f5ff33';
+ctx.beginPath();ctx.arc(cx,cy,shieldR,0,TAU);ctx.stroke();
+ctx.setLineDash([]);ctx.restore()
+}
+
+function core(){
+let pulse=1+Math.sin(G.clock*2.1)*.045;
+let g=ctx.createRadialGradient(cx,cy,2,cx,cy,coreR*3.5);
+g.addColorStop(0,'#ffffffaa');g.addColorStop(.3,'#00f5ff55');g.addColorStop(1,'#00f5ff00');
+ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,coreR*3.5,0,TAU);ctx.fill();
+let c=ctx.createRadialGradient(cx-coreR*.3,cy-coreR*.3,0,cx,cy,coreR*pulse);
+c.addColorStop(0,'#fff');c.addColorStop(.5,'#8affff');c.addColorStop(1,'#008bff');
+ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy,coreR*pulse,0,TAU);ctx.fill();
+ctx.strokeStyle='#00f5ff';ctx.beginPath();ctx.arc(cx,cy,coreR*1.6,0,TAU);ctx.stroke()
+}
+
+function shield(){
+let a=G.shieldAngle,f=G.shieldFlash,col=SHIELD_HALF>.48?'255,215,94':'0,245,255';
+ctx.save();ctx.lineCap='round';
+for(let [w,alpha] of [[20,.12],[10,.3],[3,.9]]){
+ctx.strokeStyle='rgba('+col+','+(alpha+f*.2)+')';
+ctx.lineWidth=(w+f*7)*S;ctx.beginPath();ctx.arc(cx,cy,shieldR,a-SHIELD_HALF,a+SHIELD_HALF);ctx.stroke()
+}
+ctx.strokeStyle='#fff';ctx.lineWidth=2*S;
+ctx.beginPath();ctx.arc(cx,cy,shieldR,a-SHIELD_HALF,a+SHIELD_HALF);ctx.stroke();
+ctx.restore()
+}
+
+function polygon(x,y,r,sides,spin,color){
+ctx.save();ctx.translate(x,y);ctx.rotate(spin);ctx.beginPath();
+for(let k=0;k<sides;k++){
+let a=k*TAU/sides-Math.PI/2,px=Math.cos(a)*r,py=Math.sin(a)*r;
+if(!k)ctx.moveTo(px,py);else ctx.lineTo(px,py)
+}
+ctx.closePath();ctx.shadowColor=color;ctx.shadowBlur=18;
+ctx.fillStyle=color+'30';ctx.fill();ctx.lineWidth=2*S;
+ctx.strokeStyle=color;ctx.stroke();ctx.restore()
+}
+
+function drawEnemyCore(e){
+ctx.save();ctx.shadowColor='#ffffff';ctx.shadowBlur=10*S;
+ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(e.x,e.y,e.r*.19,0,TAU);ctx.fill();ctx.restore()
+}
+
+function drawFireIndicator(e){
+if(!ENEMY[e.type]||!ENEMY[e.type].cool)return;
+let progress=clamp(e.charge||0,0,1);
+ctx.save();ctx.lineWidth=1.5*S;ctx.strokeStyle='rgba(255,255,255,.22)';
+ctx.beginPath();ctx.arc(e.x,e.y,e.r*1.32,0,TAU);ctx.stroke();
+if(progress>0){
+ctx.lineCap='round';ctx.shadowColor='#ffffff';ctx.shadowBlur=8*S;
+ctx.strokeStyle='#ffffff';ctx.lineWidth=2.5*S;
+ctx.beginPath();ctx.arc(e.x,e.y,e.r*1.32,-Math.PI/2,-Math.PI/2+TAU*progress);ctx.stroke()
+}
+ctx.restore()
+}
+
+function drawEnemies(){
+for(let e of G.enemies){
+if(e.type==='boss'){
+let enraged=e.hp/e.maxHp<=.4;
+ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.spin);
+ctx.shadowColor=enraged?'#ff3030':e.color;ctx.shadowBlur=enraged?42:30;
+ctx.strokeStyle=e.color;ctx.lineWidth=enraged?6*S:4*S;
+ctx.beginPath();ctx.arc(0,0,e.r*1.35,0,TAU);ctx.stroke();
+ctx.strokeStyle=e.id==='doorman'?'#ffd75e':e.id==='codebreaker'?'#00f5ff':'#ff5bff';
+ctx.lineWidth=2.5*S;ctx.beginPath();
+ctx.arc(0,0,e.r*1.65,-G.clock*(enraged?3:1.5),-G.clock*(enraged?3:1.5)+4.5);ctx.stroke();
+let sides=e.id==='doorman'?6:e.id==='codebreaker'?10:8;
+polygon(0,0,e.r*(1+Math.sin(G.clock*(enraged?9:5))*.07),sides,G.clock*(enraged?1.5:.7),e.color);
+ctx.restore();
+if(e.id==='codebreaker'){
+ctx.save();ctx.strokeStyle='#00f5ff88';ctx.lineWidth=2*S;
+for(let k=0;k<4;k++){
+let a=G.clock*1.4+k*TAU/4;
+ctx.beginPath();ctx.arc(e.x+Math.cos(a)*e.r*1.9,e.y+Math.sin(a)*e.r*1.9,5*S,0,TAU);ctx.stroke()
+}
+ctx.restore()
+}
+if(e.id==='doorman'&&e.hp/e.maxHp>.55){
+ctx.save();ctx.strokeStyle='#ffd75e';ctx.lineWidth=4*S;
+ctx.setLineDash([7,5]);ctx.beginPath();ctx.arc(e.x,e.y,e.r*2.05,0,TAU);ctx.stroke();ctx.restore()
+}
+if(enraged){
+ctx.save();ctx.strokeStyle=e.color;ctx.lineWidth=2*S;
+ctx.beginPath();ctx.arc(e.x,e.y,e.r*1.9,0,TAU);ctx.stroke();ctx.restore()
+}
+}else if(e.type==='star'){
+ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.spin);
+ctx.shadowColor=e.color;ctx.shadowBlur=25;ctx.beginPath();
+for(let k=0;k<10;k++){
+let a=-Math.PI/2+k*Math.PI/5,r=e.r*(k%2===0?1:.43);
+if(k===0)ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r)
+}
+ctx.closePath();ctx.fillStyle=e.color+'35';ctx.fill();
+ctx.lineWidth=2.5*S;ctx.strokeStyle=e.color;ctx.stroke();ctx.restore();
+if(e.elite){
+ctx.strokeStyle='#ffd75e';ctx.lineWidth=3*S;ctx.beginPath();
+ctx.arc(e.x,e.y,e.r*1.48,-Math.PI/2,-Math.PI/2+e.hp/e.maxHp*TAU);ctx.stroke()
+}
+drawFireIndicator(e);drawEnemyCore(e)
+}else{
+polygon(e.x,e.y,e.r,e.sides,e.spin,e.color);
+if(e.elite){
+ctx.strokeStyle='#ffd75e';ctx.lineWidth=3*S;ctx.beginPath();
+ctx.arc(e.x,e.y,e.r*1.48,-Math.PI/2,-Math.PI/2+e.hp/e.maxHp*TAU);ctx.stroke()
+}
+drawFireIndicator(e);drawEnemyCore(e)
+}
+}
+}
+
+function drawShots(){
+for(let p of G.shots){
+let col=p.friendly?'#00f5ff':p.debris?'#ffd75e':'#ff873d';
+ctx.save();ctx.shadowColor=col;ctx.shadowBlur=p.debris?18:12;
+if(p.debris){
+ctx.translate(p.x,p.y);ctx.rotate(p.spin);ctx.fillStyle='#ffd75e55';
+ctx.strokeStyle=col;ctx.lineWidth=2*S;ctx.beginPath();
+ctx.moveTo(-p.r,-p.r*.55);ctx.lineTo(p.r*.45,-p.r);
+ctx.lineTo(p.r,p.r*.35);ctx.lineTo(-p.r*.2,p.r);
+ctx.closePath();ctx.fill();ctx.stroke()
+}else{
+ctx.strokeStyle=col;ctx.lineWidth=p.r*1.5;ctx.beginPath();
+ctx.moveTo(p.x-p.vx*.028,p.y-p.vy*.028);ctx.lineTo(p.x,p.y);ctx.stroke();
+ctx.fillStyle=col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill()
+}
+ctx.restore()
+}
+}
+
+function effects(){
+for(let p of G.parts){
+ctx.globalAlpha=clamp(p.life/p.max,0,1);
+ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,TAU);ctx.fill()
+}
+ctx.globalAlpha=1;ctx.save();ctx.font='bold 12px monospace';ctx.textAlign='center';
+for(let p of G.pops){
+ctx.globalAlpha=clamp(p.life/p.max,0,1);
+ctx.fillStyle=p.color;ctx.fillText(p.text,p.x,p.y)
+}
+ctx.restore();ctx.globalAlpha=1
+}
+
+function render(){
+background();
+if(G.glitch>0){
+ctx.save();ctx.globalAlpha=Math.min(.25,G.glitch*.2);
+ctx.fillStyle='#a855ff';
+for(let i=0;i<5;i++)ctx.fillRect(rand(0,W),rand(0,H),rand(15,100),rand(2,8));
+ctx.restore()
+}
+ctx.save();
+ctx.translate(G.shake?rand(-G.shake,G.shake)*.6:0,G.shake?rand(-G.shake,G.shake)*.6:0);
+arena();drawShots();drawEnemies();shield();core();effects();ctx.restore();
+if(G.hurt>0){
+ctx.fillStyle='rgba(255,30,120,'+G.hurt*.15+')';ctx.fillRect(0,0,W,H)
+}
+}
+
+function frame(now){
+let dt=Math.min((now-last)/1000,.25);last=now;acc+=dt;let count=0;
+while(acc>=1/60&&count<6){update(1/60);acc-=1/60;count++}
+if(count>=6)acc=0;
+render();frames++;
+if(now-fpsTime>700){
+fps=Math.round(frames*1000/(now-fpsTime));frames=0;fpsTime=now;
+$('debug').textContent='FPS '+fps+' • ENEMIES '+G.enemies.length+' • SHOTS '+G.shots.length+' • BOSS '+G.bossStage+'/1'
+}
+requestAnimationFrame(frame)
+}
+
+function pointerAngle(x,y){
+let dx=x-cx,dy=y-cy;
+if(dx*dx+dy*dy>400){pointer.active=true;pointer.angle=Math.atan2(dy,dx)}
+}
+
+canvas.addEventListener('pointerdown',e=>pointerAngle(e.clientX,e.clientY));
+canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)pointerAngle(e.clientX,e.clientY)});
+
+window.addEventListener('keydown',e=>{
+keys[e.code]=true;
+if(e.code==='KeyQ'&&!e.repeat)emp();
+if(e.code==='KeyE'&&!e.repeat)slowTime();
+if(e.code==='KeyM'){$('mute').click();return}
+if(e.code==='KeyP'||e.code==='Escape'){
+if(G.mode==='playing'||G.mode==='paused')pause();
+e.preventDefault();return
+}
+if((e.code==='Space'||e.code==='Enter')&&(G.mode==='menu'||G.mode==='over')){
+start();e.preventDefault();return
+}
+if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
+});
+
+window.addEventListener('keyup',e=>keys[e.code]=false);
+window.addEventListener('blur',()=>{keys={};if(G.mode==='playing')pause()});
+
+window.reboundStart=start;
+$('resume').onclick=pause;
+$('emp').onpointerdown=emp;$('slow').onpointerdown=slowTime;
+$('upgrade-fire').onclick=()=>chooseUpgrade('fire');
+$('upgrade-chain').onclick=()=>chooseUpgrade('chain');
+$('quit').onclick=endRun;
+$('upgrade-health').onclick=()=>chooseUpgrade('health');
+$('upgrade-shield').onclick=()=>chooseUpgrade('shield');
+$('open-achievements').onclick=()=>{renderAchievements();show('achievements')};
+$('close-achievements').onclick=()=>show('start');
+$('credits-menu').onclick=()=>{G.mode='menu';show('start')};
+$('mute').onclick=()=>{
+muted=!muted;$('mute').textContent=muted?'×':'♪';
+if(!muted)sound(600)
+};
+
+window.addEventListener('resize',resize);
+resize();updateHud();renderAchievements();requestAnimationFrame(frame);
+
+window.render_game_to_text=()=>JSON.stringify({
+mode:G.mode,score:G.score,health:G.health,maxHealth:MAX_CORE,
+shieldHalf:SHIELD_HALF,upgradeIndex:G.upgradeIndex,gunLevel:gunLevel,
+debris:G.shots.filter(p=>p.debris).length,kills:G.kills,
+eliteKills:G.eliteKills,chain:G.combo,chainMultiplier:chainMultiplier(),
+bestChain:G.chain,boss:G.boss?{
+id:G.boss.id,name:G.boss.name,hp:G.boss.hp,maxHp:G.boss.maxHp,
+enraged:G.boss.hp/G.boss.maxHp<=.4
+}:null,bossStage:G.bossStage,enemies:G.enemies.length,shots:G.shots.length
+});
+
+window.reboundTest={
+start,
+spawns:on=>{G.spawnTimer=on?0:999999},
+clearEnemies:()=>{G.enemies=[];G.boss=null},
+setHealth:h=>{G.health=h;updateHud()},
+setScore:s=>{
+G.score=s;
+let next=BOSS_LEVELS[G.bossStage];
+if(next&&s>=next.score&&!G.boss)spawnBoss();
+checkUpgrade();updateHud()
+},
+spawnEnemy:(a,t,o)=>spawnEnemy(a,t,o),
+spawnBoss:()=>spawnBoss(),
+get:()=>JSON.parse(window.render_game_to_text())
+};
+
+})();
+</script>
+
+</body>
+</html>
