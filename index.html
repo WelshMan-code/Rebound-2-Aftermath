@@ -110,10 +110,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 <li><span class="kbd">M</span> Toggle sound</li>
 </ul>
 <div class="section-title">THREAT DATABASE</div>
-<ul class="roster"><li>Drifter</li><li>Chaser</li><li>Lancer</li><li>Warden</li><li>Sentry</li><li>Star entity</li><li>The Salvager</li></ul>
+<ul class="roster"><li>Drifter</li><li>Chaser</li><li>Lancer</li><li>Warden</li><li>Sentry</li><li>Star entity</li><li>Shattered Star</li><li>Revenant</li><li>Weaver</li><li>Mortar</li><li>Railer</li><li>Hexer</li><li>Bulwark</li><li>Blinker</li><li>Pylon</li><li>3 bosses</li></ul>
 <button type="button" class="btn primary" id="play" onclick="window.reboundStart()">START GAME</button>
 <button class="btn" id="open-achievements" style="width:100%;margin-top:9px">🏆 ACHIEVEMENTS</button>
-<p class="foot">Five hits and your core is lost. Upgrades arrive at 2.5k, 8k, 20k and every 20k after. The Salvager appears at 15k.</p>
+<p class="foot">Five hits and your core is lost. Upgrades arrive at 2.5k, 8k, 20k and every 20k after. Bosses arrive at 15k, 45k and 100k. Block a laser to bounce it back.</p>
 </div>
 </section>
 
@@ -127,6 +127,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 <button class="btn primary" id="close-achievements">BACK</button>
 </div>
 </section>
+
+<section class="screen" id="story"><div class="panel"><div class="eyebrow" id="story-kicker"></div><h2 class="title" id="story-title" style="font-size:34px;letter-spacing:0"></h2><p class="lede" id="story-text"></p><button class="btn primary" id="story-go">CONTINUE</button></div></section>
 
 <section class="screen" id="pause">
 <div class="panel">
@@ -174,16 +176,16 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 <div class="panel" style="text-align:center">
 <div class="eyebrow gold-text">NEON ARCADE SYSTEM // FINAL RECORD</div>
 <h2 class="title" style="font-size:52px">REBOUND</h2>
-<p class="lede" style="font-size:17px;color:#fff">NEON CITY IS YOURS. FOR NOW.</p>
+<p class="lede" style="font-size:17px;color:#fff">THE HOLLOW CROWN IS BROKEN.</p>
 <div class="section-title">FINAL EVALUATION</div>
 <div class="stats">
 <div><div class="stat-label">FINAL SCORE</div><div class="stat-value" id="credits-score">0</div></div>
 <div><div class="stat-label">ENEMIES DEFEATED</div><div class="stat-value" id="credits-kills">0</div></div>
 </div>
-<p class="lede">Inside the Salvager is an access key stamped with a laboratory seal. Someone was feeding it parts.</p>
+<p class="lede">The Void goes quiet. Far off, a fortress powers up.</p>
 <div style="height:1px;background:#a855ff66;margin:22px 0"></div>
 <p class="eyebrow">NEXT SIGNAL...</p>
-<h2 style="font:bold 27px monospace;color:var(--gold);margin:16px 0;text-shadow:0 0 15px #ffd75e">THE LABORATORY</h2>
+<h2 style="font:bold 27px monospace;color:var(--gold);margin:16px 0;text-shadow:0 0 15px #ffd75e">CYBERNETIC FORTRESS</h2>
 <p class="lede">The story continues.</p>
 <button class="btn primary" id="credits-menu">RETURN TO MENU</button>
 </div>
@@ -201,7 +203,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 const TAU=Math.PI*2,FORGIVE=.055,$=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),norm=a=>{a=(a+Math.PI)%TAU;if(a<0)a+=TAU;return a-Math.PI},diff=(a,b)=>norm(a-b),d2=(x,y,a,b)=>(x-a)**2+(y-b)**2;
 const MAX_CHAIN_MULTIPLIER=10;
 const BOSS_LEVELS=[
-{score:15000,id:'salvager',name:'THE SALVAGER',hp:90,color:'#ff873d',r:42}
+{score:15000,id:'salvager',name:'THE SALVAGER',hp:90,color:'#ff873d',r:42},
+{score:45000,id:'archivist',name:'THE ARCHIVIST',hp:140,color:'#5cff9d',r:43},
+{score:100000,id:'monarch',name:'THE HOLLOW OVERLORD',hp:200,color:'#ff38c8',r:48}
 ];
 
 let SHIELD_HALF=.48,MAX_CORE=5,W=0,H=0,cx=0,cy=0,R=0,S=1,shieldR=0,coreR=0,bg,stars=[],keys={},pointer={active:false,angle:-Math.PI/2},muted=false,audio=null,last=performance.now(),acc=0,frames=0,fps=0,fpsTime=last;
@@ -211,11 +215,21 @@ const colors={drifter:'#ff4d91',chaser:'#ff873d',lancer:'#b56bff',warden:'#00d9f
 
 const ENEMY={
 drifter:{r:13,sides:6,drift:[4,8],cool:[1.5,2.5],charge:.45,points:100},
-chaser:{r:10.5,sides:3,drift:[30,30],points:125},
+chaser:{rush:1,r:10.5,sides:3,drift:[30,30],points:125},
 lancer:{r:11.5,sides:4,drift:[5,9],cool:[3.1,4.3],charge:.8,points:150},
 warden:{r:14,sides:5,drift:[4,7],cool:[3.4,4.6],charge:.9,points:175},
 sentry:{r:15,sides:8,drift:[3,6],cool:[3.6,4.8],charge:.95,points:200},
-star:{r:19,sides:5,drift:[2.5,4],cool:[4.2,5.4],charge:1.1,points:250}
+star:{r:19,sides:5,drift:[2.5,4],cool:[4.2,5.4],charge:1.1,points:250},
+shard:{r:18,sides:5,drift:[4,6],cool:[4,5],charge:1,points:300,hp:2,c:'#fff0a8'},
+splinter:{r:8,sides:3,drift:[24,28],points:60,rush:1,c:'#fff0a8'},
+revenant:{r:12,sides:3,drift:[25,30],points:220,rush:1,hp:2,c:'#ff4040'},
+weaver:{r:11,sides:4,drift:[3,5],cool:[2.6,3.4],charge:.6,points:220,c:'#40ffd0'},
+mortar:{r:15,sides:4,drift:[2,4],cool:[4,5],charge:1.2,points:240,c:'#d9a066'},
+railer:{r:12,sides:3,drift:[2,3],cool:[5,6.5],charge:1,points:300,c:'#ff5070'},
+hexer:{r:13,sides:7,drift:[3,5],cool:[3.4,4.4],charge:.9,points:280,c:'#c080ff'},
+bulwark:{r:18,sides:6,drift:[2,3],cool:[4.5,5.5],charge:1.1,points:350,hp:3,c:'#8899ff'},
+blinker:{r:12,sides:8,drift:[3,5],cool:[2.8,3.6],charge:.7,points:300,c:'#ffffff'},
+pylon:{r:13,sides:4,drift:[0,0],cool:[5,6],charge:1.3,points:320,hp:2,c:'#7dff6a'}
 };
 
 const ACH=[
@@ -225,6 +239,8 @@ const ACH=[
 ['survivor','SURVIVOR','Defeat 50 enemies.'],
 ['elite','ELITE HUNTER','Defeat 10 elite enemies.'],
 ['boss','CITY RECLAIMED','Defeat The Salvager.'],
+['codebreaker','LAB SHUTDOWN','Defeat The Archivist.'],
+['doorman','VOID SILENCED','Defeat The Hollow Overlord.'],
 ['upgrades','FULLY CHARGED','Choose 3 upgrades in one run.']
 ];
 
@@ -301,9 +317,10 @@ S=clamp(R/320,.62,1.25);shieldR=R*.6;coreR=19*S;
 bg=document.createElement('canvas');bg.width=W*d;bg.height=H*d;
 let b=bg.getContext('2d');b.setTransform(d,0,0,d,0,0);
 let gr=b.createRadialGradient(cx,cy*.9,0,cx,cy,Math.max(W,H)*.8);
-gr.addColorStop(0,'#20103c');gr.addColorStop(.5,'#100b24');gr.addColorStop(1,'#05030d');
+let ch=chapter();gr.addColorStop(0,['#2e1420','#0d2b22','#1c0630'][ch]);gr.addColorStop(.5,['#140a18','#081813','#0a0316'][ch]);gr.addColorStop(1,'#05030d');
 b.fillStyle=gr;b.fillRect(0,0,W,H);
-for(let x=0,i=0;x<W;i++){
+if(ch===1){b.strokeStyle='#5cff9d18';for(let x=0;x<W;x+=44){b.beginPath();b.moveTo(x,0);b.lineTo(x,H);b.stroke()}for(let y=0;y<H;y+=44){b.beginPath();b.moveTo(0,y);b.lineTo(W,y);b.stroke()}}
+for(let x=0,i=0;ch===0&&x<W;i++){
 let w=28+(i*37)%34,h=H*(.08+((i*53)%19)/100);
 b.fillStyle='#0b0719';b.beginPath();b.moveTo(x,H);b.lineTo(x,H-h);b.lineTo(x+w*.6,H-h-(i%3)*9);b.lineTo(x+w,H-h+14);b.lineTo(x+w,H);b.fill();
 for(let y=H-h+22;y<H-8;y+=14)for(let k=6;k<w-6;k+=11)if((i*7+k*3+Math.floor(y))%11<2){b.fillStyle=i%2?'#00f5ff44':'#ff38c844';b.fillRect(x+k,y,4,5)}
@@ -347,7 +364,7 @@ $('bossfill').style.background=G.boss.id==='doorman'?'linear-gradient(90deg,#ff8
 }
 
 function show(name){
-['start','pause','upgrade','over','achievements','credits'].forEach(n=>$(n).classList.toggle('active',n===name))
+['story','start','pause','upgrade','over','achievements','credits'].forEach(n=>$(n).classList.toggle('active',n===name))
 }
 
 function milestone(i){return i===0?2500:i===1?8000:20000+(i-2)*20000}
@@ -358,8 +375,8 @@ G.health=5;MAX_CORE=5;SHIELD_HALF=.48;G.upgradeIndex=0;
 G.shieldAngle=-Math.PI/2;G.shieldVel=G.shieldFlash=G.shake=G.hurt=0;
 G.spawnTimer=1;G.debrisTimer=5;G.enemies=[];G.shots=[];G.parts=[];G.pops=[];
 G.fireBoost=1;G.chainBonus=G.slow=G.empCd=G.slowCd=0;
-G.boss=null;G.bossStage=0;G.glitch=0;G.mode='playing';
-updateHud()
+G.beams=[];G.boss=null;G.bossStage=0;G.glitch=0;G.mode='playing';
+resize();updateHud()
 }
 
 function start(){
@@ -420,22 +437,19 @@ G.mode='playing';show(null);$('hud').classList.add('show');updateHud();sound(950
 
 function checkUpgrade(){if(G.mode==='playing'&&G.score>=milestone(G.upgradeIndex))openUpgrade()}
 
+function chapter(){return Math.min(2,G.bossStage)}
 function pickType(){
-let t=G.time,p=[['drifter',1]];
-if(t>16)p.push(['chaser',.55]);
-if(t>24)p.push(['lancer',.5]);
-if(t>30)p.push(['sentry',.32]);
-if(t>38)p.push(['warden',.42]);
-if(t>52)p.push(['star',.24]);
-let total=p.reduce((s,x)=>s+x[1],0),n=Math.random()*total;
-for(let x of p){n-=x[1];if(n<=0)return x[0]}
-return'drifter'
+let t=G.time,pool=[
+['drifter','chaser','lancer','shard','weaver','mortar','sentry'],
+['drifter','warden','railer','hexer','blinker','revenant','star','shard'],
+['revenant','railer','hexer','bulwark','blinker','pylon','star','shard','mortar']][chapter()];
+let n=G.bossStage?pool.length:Math.min(pool.length,1+Math.floor(t/9));
+return pool[Math.floor(Math.random()*n)]
 }
-
 function spawnEnemy(angle,type,opts){
 let kind=type||pickType(),def=ENEMY[kind],a=angle==null?rand(0,TAU):angle,o=opts||{},elite=!!o.elite;
-let hp=elite?(kind==='warden'?3:2):(kind==='star'?3:1);
-let e={type:kind,color:elite?'#ffd75e':colors[kind],elite,hp,maxHp:hp,ang:a,radius:R*.96,x:0,y:0,r:def.r*S*(elite?1.16:1),spin:rand(0,TAU),spinV:rand(-.9,.9),orbit:(Math.random()<.5?-1:1)*rand(.014,.042),drift:rand(...def.drift)*S*(elite?1.05:1)*.6,fireTimer:def.cool?rand(...def.cool)*1.5:rand(1.8,3),chargeTime:def.charge||.45,charge:0,sides:def.sides};
+let hp=(def.hp||(kind==='star'?3:1))+(elite?1:0);
+let e={type:kind,color:elite?'#ffd75e':def.c||colors[kind],elite,hp,maxHp:hp,ang:a,radius:R*.96,x:0,y:0,r:def.r*S*(elite?1.16:1),spin:rand(0,TAU),spinV:rand(-.9,.9),orbit:(Math.random()<.5?-1:1)*rand(.014,.042),drift:rand(...def.drift)*S*(elite?1.05:1)*.6,fireTimer:def.cool?rand(...def.cool)*1.5:rand(1.8,3),chargeTime:def.charge||.45,charge:0,sides:def.sides};
 e.x=cx+Math.cos(a)*e.radius;e.y=cy+Math.sin(a)*e.radius;
 G.enemies.push(e);
 if(elite)pop(e.x,e.y-e.r,'ELITE DETECTED','#ffd75e');
@@ -445,7 +459,7 @@ return e
 function spawnBoss(){
 if(G.boss||G.bossStage>=BOSS_LEVELS.length)return;
 let def=BOSS_LEVELS[G.bossStage];
-G.enemies=[];G.shots=[];
+G.enemies=[];G.shots=[];G.beams=[];
 G.boss={
 type:'boss',id:def.id,name:def.name,color:def.color,
 ang:-Math.PI/2,radius:R*.96,x:cx,y:cy-R*.96,r:def.r*S,
@@ -489,6 +503,18 @@ else if(phase===1){let gap=Math.floor(rand(0,16));for(let i=0;i<16;i++)if((i-gap
 else if(phase===2){for(let i=-1;i<=1;i++){launch(base+i*.45,speed*.55*k,10*S);G.shots[G.shots.length-1].debris=true;G.shots[G.shots.length-1].spin=0}}
 else{for(let i=0;i<10;i++)launch(base+(i-4.5)*.12,speed*(.55+i*.06)*k,5*S)}
 }
+if(e.id==='archivist'){
+let k=enraged?1.3:1;
+if(phase%2===0)for(let j=0;j<(enraged?3:2);j++)G.beams.push({a:norm(base+Math.PI+rand(-1.5,1.5)),t:1.2+j*.6,life:0,src:e});
+else for(let i=-2;i<=2;i++){launch(base+i*.2,speed*.6*k,5*S);G.shots[G.shots.length-1].swerve=(phase===1?1:-1)*.8}
+}
+if(e.id==='monarch'){
+let k=enraged?1.4:1;
+if(phase===0)for(let i=0;i<14;i++){launch(i*TAU/14,speed*.55*k,5*S);G.shots[G.shots.length-1].swerve=.7}
+else if(phase===1){G.beams.push({a:norm(base+Math.PI),t:1.2,life:0,src:e});for(let i of [-.5,.5])launch(base+i,speed*.7*k,7*S)}
+else if(phase===2)for(let i=-4;i<=4;i++)launch(base+i*.14,speed*.8*k,6*S);
+else if(G.enemies.length<4){spawnEnemy(null,'revenant');spawnEnemy(null,'splinter')}
+}
 if(e.id==='codebreaker'){
 let boost=enraged?1.45:1;
 if(phase===0){
@@ -527,6 +553,14 @@ for(let i=0;i<count;i++)launch(i*TAU/count+G.clock*.5,speed*.9*boost,6*S)
 sparks(e.x,e.y,base,22);
 return
 }
+if(e.type==='railer'){G.beams.push({a:norm(base+Math.PI),t:1.1,life:0,src:e});return}
+if(e.type==='hexer'){for(let k of [-1,1]){launch(base,speed*.6,5*S);G.shots[G.shots.length-1].swerve=k*.9}return}
+if(e.type==='mortar'){launch(base,speed*.45,11*S);Object.assign(G.shots[G.shots.length-1],{debris:true,spin:0});return}
+if(e.type==='weaver'){e.flip=-(e.flip||1);for(let k of [.08,.2])launch(base+k*e.flip,speed*.7,4*S);return}
+if(e.type==='bulwark'){for(let k=-2;k<=2;k++)launch(base+k*.14,speed*.5,5*S);return}
+if(e.type==='pylon'){for(let k=0;k<8;k++)launch(base+k*TAU/8,speed*.5,4.5*S);return}
+if(e.type==='blinker'){launch(base,speed*.8,5*S);burst(e.x,e.y,12,'#ffffff');e.ang+=rand(1.5,4.5);return}
+if(e.type==='shard'){for(let k of [-.25,0,.25])launch(base+k,speed*.4,7*S);return}
 if(e.type==='star'){for(let off of [-.32,0,.32])launch(base+off,speed*.25,9*S);return}
 if(e.type==='lancer'){launch(base,speed*1.1,3.5*S);return}
 if(e.type==='sentry'){for(let off of [-.21,0,.21])launch(base+off,speed*.6,4*S);return}
@@ -536,7 +570,7 @@ launch(base+rand(-.014,.014),speed,4.8*S)
 
 function reflect(p,a){
 let speed=Math.hypot(p.vx,p.vy)*1.24*G.fireBoost,dir=a+clamp(G.shieldVel*.045,-.26,.26);
-p.friendly=true;p.checked=true;p.damage=1+gunLevel;p.r=(6+gunLevel*1.5)*S;
+p.swerve=0;p.friendly=true;p.checked=true;p.damage=1+gunLevel;p.r=(6+gunLevel*1.5)*S;
 p.vx=Math.cos(dir)*speed;p.vy=Math.sin(dir)*speed;
 p.x=cx+Math.cos(a)*(shieldR+3);p.y=cy+Math.sin(a)*(shieldR+3);
 G.shieldFlash=1;sparks(p.x,p.y,dir,10);sound(700+G.combo*25,.06)
@@ -565,6 +599,7 @@ registerKill(!!e.elite);checkAchievements();
 pop(e.x,e.y-e.r,'+'+pts+'  ('+multiplier+'×)',e.elite?'#ffd75e':'#00f5ff');
 burst(e.x,e.y,e.elite?28:18,e.elite?'#ffd75e':e.color,e.elite?300:250);
 G.enemies.splice(i,1);
+if(e.type==='shard')for(let k=-1;k<=1;k++){let n=spawnEnemy(e.ang+k*.4,'splinter');n.radius=Math.max(e.radius,shieldR*1.3)}
 updateHud();sound(260+G.combo*35,.13,'triangle')
 }
 
@@ -583,14 +618,14 @@ gunLevel=Math.min(3,gunLevel+1);
 try{localStorage.setItem('rebound2GunLevel',String(gunLevel))}catch(err){}
 pop(e.x,e.y,'BOSS DEFEATED • +'+bossPoints+' • GUN LV '+gunLevel,'#ffd75e');
 burst(e.x,e.y,100,e.color,420);
-G.enemies=[];G.shots=[];G.boss=null;G.bossStage++;
+G.enemies=[];G.shots=[];G.beams=[];G.boss=null;G.bossStage++;
 checkAchievements();updateHud();
 sound(180,.4,'sawtooth');
 setTimeout(()=>sound(880,.35,'triangle'),180);
 if(stage===BOSS_LEVELS.length-1){
 setTimeout(()=>{if(G.mode==='playing')finishGame()},1000)
 }else{
-pop(cx,cy-coreR*2,'GUN SYSTEM UPGRADED','#ffd75e')
+setTimeout(()=>{if(G.mode==='playing')showStory()},1200)
 }
 }
 
@@ -637,9 +672,9 @@ e.charge=0
 }
 continue
 }
-if(e.type==='chaser'||e.radius>hover)e.radius-=e.drift*dt;
+if(ENEMY[e.type].rush||e.radius>hover)e.radius-=e.drift*dt;
 e.x=cx+Math.cos(e.ang)*e.radius;e.y=cy+Math.sin(e.ang)*e.radius;
-if(e.type!=='chaser'){
+if(!ENEMY[e.type].rush){
 e.fireTimer-=dt;
 e.charge=e.fireTimer<e.chargeTime?clamp(1-e.fireTimer/e.chargeTime,0,1):0;
 if(e.fireTimer<=0){
@@ -668,6 +703,9 @@ burst(e.x,e.y,14,'#ff38c8',220);G.enemies.splice(i,1);damage()
 function updateShots(dt){
 for(let i=G.shots.length-1;i>=0;i--){
 let p=G.shots[i];
+if(p.swerve&&Math.hypot(p.x-cx,p.y-cy)>shieldR*1.3){
+let q=p.swerve*dt,c=Math.cos(q),n=Math.sin(q),x=p.x-cx,y=p.y-cy,u=p.vx;
+p.x=cx+x*c-y*n;p.y=cy+x*n+y*c;p.vx=u*c-p.vy*n;p.vy=u*n+p.vy*c}
 p.x+=p.vx*dt;p.y+=p.vy*dt;
 if(p.debris)p.spin+=dt*2.8;
 let dx=p.x-cx,dy=p.y-cy,rad=Math.hypot(dx,dy),dead=false;
@@ -711,7 +749,7 @@ if(dead)G.shots.splice(i,1)
 
 function emp(){
 if(G.mode!=='playing'||G.empCd>0)return;
-G.empCd=18;G.shots=[];
+G.empCd=18;G.shots=[];G.beams=[];
 for(let e of G.enemies){if(e.type==='boss')e.hp=Math.max(1,e.hp-6);else{e.fireTimer+=3;e.charge=0}}
 burst(cx,cy,90,'#00f5ff',520);G.shake=10;sound(90,.5,'square');updateHud()
 }
@@ -724,6 +762,37 @@ for(let [id,label,cd] of [['emp','EMP',G.empCd],['slow','SLOW',G.slowCd]]){
 let b=$(id),t=cd>0?label+' '+Math.ceil(cd):label;
 if(b.textContent!==t){b.textContent=t;b.style.opacity=cd>0?.45:1}
 }
+}
+
+function updateBeams(dt){
+for(let i=G.beams.length-1;i>=0;i--){
+let q=G.beams[i];
+if(q.life>0){q.life-=dt;if(q.life<=0)G.beams.splice(i,1);continue}
+if(!G.enemies.includes(q.src)){G.beams.splice(i,1);continue}
+q.t-=dt;if(q.t>0)continue;
+q.life=.25;sound(1400,.2,'sawtooth');
+q.block=Math.abs(diff(q.a,G.shieldAngle))<=SHIELD_HALF+FORGIVE;
+if(!q.block){damage();continue}
+G.shieldFlash=1;
+let e=q.src;
+if(e.type==='boss'){e.hp-=4;updateHud();if(e.hp<=0){defeatBoss();return}}
+else hitEnemy(G.enemies.indexOf(e),e.x,e.y,2)
+}
+}
+function drawBeams(){
+for(let q of G.beams){
+let r=q.life>0&&q.block?shieldR:coreR,c=Math.cos(q.a),n=Math.sin(q.a);
+ctx.save();ctx.strokeStyle=q.life>0?'#fff':'#ff507099';ctx.lineWidth=(q.life>0?9:1.5)*S;
+ctx.shadowColor='#ff5070';ctx.shadowBlur=q.life>0?25:6;
+if(q.life<=0)ctx.setLineDash([8,8]);
+ctx.beginPath();ctx.moveTo(cx+c*R,cy+n*R);ctx.lineTo(cx+c*r,cy+n*r);ctx.stroke();ctx.restore()
+}
+}
+function showStory(){
+const c=[['','',''],['CHAPTER 2','THE LABORATORY','The access key opens a lab where the bosses were grown. Its Archivist still records every death, and it has started rebuilding them.'],['CHAPTER 3','THE VOID','The Archivist\'s last file is one word: RETURN. The Overlord never died. Its hollow shell is waiting where the signal ends.']][G.bossStage];
+if(!c)return;
+$('story-kicker').textContent=c[0];$('story-title').textContent=c[1];$('story-text').textContent=c[2];
+G.mode='story';G.beams=[];show('story');$('hud').classList.remove('show');resize()
 }
 
 function update(dt){
@@ -749,7 +818,7 @@ let a=rand(0,TAU),sp=R*.22;
 G.shots.push({x:cx+Math.cos(a)*R*.99,y:cy+Math.sin(a)*R*.99,vx:-Math.cos(a)*sp,vy:-Math.sin(a)*sp,r:10*S,friendly:false,checked:false,debris:true,spin:rand(0,6.28)});
 G.debrisTimer=rand(9,13)
 }
-updateEnemies(dt*w);updateShots(dt*w);checkUpgrade();
+updateEnemies(dt*w);updateShots(dt*w);updateBeams(dt*w);checkUpgrade();
 G.shake=Math.max(0,G.shake-G.shake*7*dt-4*dt);
 G.hurt=Math.max(0,G.hurt-dt*2.2);
 G.shieldFlash=Math.max(0,G.shieldFlash-dt*3.4);
@@ -779,18 +848,18 @@ ctx.globalAlpha=1
 }
 
 function arena(){
-ctx.save();
-ctx.strokeStyle=G.glitch>0?'#a855ff88':'#a855ff33';
-ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.stroke();
-for(let i=0;i<32;i++){
-let a=i*TAU/32,r=R-(i%4===0?11:5)*S;
-ctx.strokeStyle='#a855ff44';ctx.beginPath();
-ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
-ctx.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);ctx.stroke()
+let k=chapter(),col=['#ff873d','#5cff9d','#ff38c8'][k],n=[6,8,3][k],t=G.clock*[.05,-.08,.12][k];
+ctx.save();ctx.strokeStyle=col;ctx.shadowColor=col;ctx.shadowBlur=12;
+for(let j=0;j<(k===2?3:2);j++){
+let r=R*(1-j*(k===2?.14:.07)),spin=j%2?-t:t;
+ctx.globalAlpha=.5-j*.13;ctx.lineWidth=(3-j)*S;
+for(let i=0;i<n;i++){
+let a=spin+i*TAU/n,b=a+TAU/n*(k===2?.55:.86);
+ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.lineTo(cx+Math.cos(b)*r,cy+Math.sin(b)*r);ctx.stroke();
+if(!j&&k<2){ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,(k?7:4)*S,0,TAU);ctx.stroke()}
 }
-ctx.setLineDash([2,9]);ctx.strokeStyle='#00f5ff33';
-ctx.beginPath();ctx.arc(cx,cy,shieldR,0,TAU);ctx.stroke();
-ctx.setLineDash([]);ctx.restore()
+}
+ctx.globalAlpha=.3;ctx.setLineDash([2,9]);ctx.beginPath();ctx.arc(cx,cy,shieldR,0,TAU);ctx.stroke();ctx.restore()
 }
 
 function core(){
@@ -875,7 +944,7 @@ if(enraged){
 ctx.save();ctx.strokeStyle=e.color;ctx.lineWidth=2*S;
 ctx.beginPath();ctx.arc(e.x,e.y,e.r*1.9,0,TAU);ctx.stroke();ctx.restore()
 }
-}else if(e.type==='star'){
+}else if(e.type==='star'||e.type==='shard'){
 ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.spin);
 ctx.shadowColor=e.color;ctx.shadowBlur=25;ctx.beginPath();
 for(let k=0;k<10;k++){
@@ -943,7 +1012,7 @@ ctx.restore()
 }
 ctx.save();
 ctx.translate(G.shake?rand(-G.shake,G.shake)*.6:0,G.shake?rand(-G.shake,G.shake)*.6:0);
-arena();drawShots();drawEnemies();shield();core();effects();ctx.restore();
+arena();drawShots();drawBeams();drawEnemies();shield();core();effects();ctx.restore();
 if(G.hurt>0){
 ctx.fillStyle='rgba(255,30,120,'+G.hurt*.15+')';ctx.fillRect(0,0,W,H)
 }
@@ -989,6 +1058,7 @@ window.addEventListener('blur',()=>{keys={};if(G.mode==='playing')pause()});
 
 window.reboundStart=start;
 $('resume').onclick=pause;
+$('story-go').onclick=()=>{G.mode='playing';show(null);$('hud').classList.add('show');updateHud()};
 $('emp').onpointerdown=emp;$('slow').onpointerdown=slowTime;
 $('upgrade-fire').onclick=()=>chooseUpgrade('fire');
 $('upgrade-chain').onclick=()=>chooseUpgrade('chain');
@@ -1005,6 +1075,18 @@ if(!muted)sound(600)
 
 window.addEventListener('resize',resize);
 resize();updateHud();renderAchievements();requestAnimationFrame(frame);
+
+let step=0;
+const THEMES={calm:[260,'triangle',[45,0,57,0,52,0,55,0]],salvager:[170,'square',[38,38,50,38,41,38,53,36]],archivist:[140,'triangle',[57,64,60,67,59,66,62,69]],monarch:[115,'sawtooth',[33,45,34,46,39,33,45,32]]};
+function beat(){
+if(muted||!audio||audio.state!=='running'||G.mode!=='playing')return;
+let th=THEMES[G.boss?G.boss.id:'calm'],n=th[2][step++%8];
+if(n){let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=th[1];o.frequency.value=440*Math.pow(2,(n-69)/12);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+th[0]/800);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+th[0]/800)}
+setTempo(th[0])
+}
+let timer=0,tempo=0;
+function setTempo(ms){if(ms!==tempo){tempo=ms;clearInterval(timer);timer=setInterval(beat,ms)}}
+setTempo(260);
 
 window.render_game_to_text=()=>JSON.stringify({
 mode:G.mode,score:G.score,health:G.health,maxHealth:MAX_CORE,
